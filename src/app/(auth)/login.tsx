@@ -26,11 +26,12 @@ export default function Login() {
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
-            }
+            },
+            body: JSON.stringify(data)
         })
         .then(async response => {
             const responseJson = await response.json();
-            if (responseJson) {
+            if (responseJson.message !== "Usuário inexistente") {
                 commonLoginPassed = true;
             }
         })
@@ -46,7 +47,7 @@ export default function Login() {
             })
             .then(async response => {
                 const responseJson = await response.json();
-                if (responseJson) {
+                if (responseJson.message !== "Usuário inexistente") {
                     specialistLoginPassed = true;
                 }
             })
