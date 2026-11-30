@@ -146,7 +146,7 @@ export async function getAvailability(id: string): Promise<string[]> {
 }
 
 async function fillSpecialistsList(userUF: string, userLat:number, userLng: number) {
-    await fetch(`${process.env.EXPO_PUBLIC_USER_API}/specialistUsers/state/${userUF}/${userLat}/${userLng}`, {
+    await fetch(`${process.env.EXPO_PUBLIC_USER_API}/specialistUsers/search/${userUF}/${userLat}/${userLng}`, {
         method: 'GET',
         headers: {
             Accept: 'application/json',
@@ -155,7 +155,7 @@ async function fillSpecialistsList(userUF: string, userLat:number, userLng: numb
     })
     .then(async response => {
         const responseJson = await response.json();
-
+        console.log(responseJson)
         if (!Array.isArray(responseJson)) {
             return;
         }
