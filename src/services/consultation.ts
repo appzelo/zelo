@@ -19,11 +19,6 @@ type ConsultationRecord = Consultation
 
 const CONSULTATIONS = new Map<string, ConsultationRecord>()
 
-/** Token fixo do atendimento de demonstração. */
-const DEMO_TOKENS: Record<string, string> = {
-    "booking-demo": "4821",
-}
-
 function generateToken() {
     return String(Math.floor(1000 + Math.random() * 9000))
 }
@@ -37,7 +32,7 @@ function getRecord(booking: Booking): ConsultationRecord {
 
     const record: ConsultationRecord = {
         bookingId: booking.id,
-        token: DEMO_TOKENS[booking.id] ?? generateToken(),
+        token: generateToken(),
         startedAt: null,
         endedAt: null,
         paymentStatus: booking.paymentStatus ?? "pending",
@@ -140,7 +135,7 @@ export async function endConsultation(bookingId: string): Promise<EndResult> {
     return { ok: true, consultation: { ...record } }
 }
 
-/** Marca o pagamento como recebido (mock do PIX, sem gateway). */
+/** Marca o pagamento como recebido (sem gateway de pagamento). */
 export async function markConsultationPaid(bookingId: string): Promise<Consultation | null> {
     const booking = await getBooking(bookingId)
 

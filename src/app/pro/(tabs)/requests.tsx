@@ -22,13 +22,11 @@ import {
     subscribeBookings,
 } from "../../../services/bookings"
 import { Patient, getPatientById } from "../../../services/patient"
+import { getSpecialistSession } from "../../../services/session"
 import { BOOKING_STATUS } from "../../../utils/constants/bookingStatus"
 import AppHeader from "../../../components/AppHeader"
 import Icon from "../../../components/Icon"
 import StatusChip from "../../../components/StatusChip"
-
-/** Profissional logado no modo demonstração (Dr. Marcos). */
-const SPECIALIST_ID = "1"
 
 type RequestFilter = "all" | "pending" | "closed"
 
@@ -51,10 +49,19 @@ export default function ProRequests() {
 
     const load = useCallback(() => {
         let active = true
+        const cpf = getSpecialistSession()
 
-        listSpecialistBookings(SPECIALIST_ID).then(async (bookings) => {
+        if (!cpf) {
+            setItems([])
+
+            return () => {
+                active = false
+            }
+        }
+
+        listSpecialistBookings(cpf).then(async (bookings) => {
             const patients = await Promise.all(
-                bookings.map((booking) => getPatientById(booking.patientId)),
+                bookings.map((booking) => getPatientById(booking.patientCPF)),
             )
 
             if (!active) {
@@ -213,7 +220,7 @@ function RequestCard({ item }: { item: RequestItem }) {
             <Text style={styles.meta}>{formatRequestDate(booking)}</Text>
 
             <Text style={styles.meta} numberOfLines={1}>
-                {`${patient.neighborhood} • ${formatDistance(booking.distanceKm)}`}
+                {`${patient.address.neighborhood} • ${formatDistance(booking.distanceKm)}`}
             </Text>
 
             <View style={styles.cardFooter}>

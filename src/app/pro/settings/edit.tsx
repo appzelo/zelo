@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import {
     ActivityIndicator,
+    Alert,
     Keyboard,
     KeyboardAvoidingView,
     Platform,
@@ -17,15 +18,13 @@ import {
     getSpecialist,
     updateSpecialist,
 } from "../../../services/specialists"
+import { getSpecialistSession } from "../../../services/session"
 import { formatMoneyInput, parseMoney } from "../../../utils/mask"
 import AppButton from "../../../components/AppButton"
 import AppInput from "../../../components/AppInput"
 import BackHeader from "../../../components/BackHeader"
 import PaymentMethodsField from "../../../components/PaymentMethodsField"
 import SectionText from "../../../components/SectionText"
-
-/** Profissional logado no modo demonstração (Dr. Marcos). */
-const SPECIALIST_ID = "1"
 
 /** O valor é digitado como texto mascarado e convertido no envio. */
 type ProProfileForm = Omit<SpecialistProfileInput, "pricePerHour"> & {
@@ -62,9 +61,24 @@ export default function ProEditProfile() {
 
     useEffect(() => {
         let active = true
+        const cpf = getSpecialistSession()
 
-        getSpecialist(SPECIALIST_ID).then((found) => {
-            if (!active || !found) {
+        if (!cpf) {
+            setLoaded(true)
+
+            return () => {
+                active = false
+            }
+        }
+
+        getSpecialist(cpf).then((found) => {
+            if (!active) {
+                return
+            }
+
+            if (!found) {
+                setLoaded(true)
+
                 return
             }
 
@@ -95,15 +109,30 @@ export default function ProEditProfile() {
     }, [form])
 
     async function onSubmit(data: ProProfileForm) {
+        const cpf = getSpecialistSession()
+
+        if (!cpf) {
+            return
+        }
+
         const { pricePerHour, ...rest } = data
 
-        await updateSpecialist(SPECIALIST_ID, {
-            ...rest,
-            pricePerHour: parseMoney(pricePerHour),
-        })
+        try {
+            await updateSpecialist(cpf, {
+                ...rest,
+                pricePerHour: parseMoney(pricePerHour),
+            })
 
-        setSaved(true)
-        Keyboard.dismiss()
+            setSaved(true)
+            Keyboard.dismiss()
+        } catch (error) {
+            Alert.alert(
+                "Não foi possível salvar",
+                error instanceof Error
+                    ? error.message
+                    : "Tente novamente em instantes.",
+            )
+        }
     }
 
     return (

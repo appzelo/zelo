@@ -30,7 +30,7 @@ import {
     getConsultation,
     startConsultation,
 } from "../../../services/consultation"
-import { Patient, getPatientById } from "../../../services/patient"
+import { Patient, formatAddress, getPatientById } from "../../../services/patient"
 import AppButton from "../../../components/AppButton"
 import BackHeader from "../../../components/BackHeader"
 import ConfirmModal from "../../../components/ConfirmModal"
@@ -63,7 +63,7 @@ export default function ProAppointment() {
 
     const load = useCallback(async () => {
         const found = await getBooking(id)
-        const foundPatient = found ? await getPatientById(found.patientId) : null
+        const foundPatient = found ? await getPatientById(found.patientCPF) : null
         const foundConsultation = found ? await getConsultation(found.id) : null
 
         setBooking(found)
@@ -121,6 +121,12 @@ export default function ProAppointment() {
                 tone: "success",
                 text: "Atendimento iniciado. O paciente já pode realizar o pagamento diretamente a você.",
             })
+        } catch (error) {
+            setTokenError(
+                error instanceof Error
+                    ? error.message
+                    : "Não foi possível iniciar o atendimento. Tente novamente.",
+            )
         } finally {
             setStarting(false)
         }
@@ -152,6 +158,14 @@ export default function ProAppointment() {
             setFeedback({
                 tone: "success",
                 text: "Atendimento encerrado. O histórico já está disponível na sua agenda.",
+            })
+        } catch (error) {
+            setEndVisible(false)
+            setFeedback({
+                tone: "error",
+                text: error instanceof Error
+                    ? error.message
+                    : "Não foi possível encerrar o atendimento. Tente novamente.",
             })
         } finally {
             setEnding(false)
@@ -203,7 +217,7 @@ export default function ProAppointment() {
 
                                     <View style={styles.patientInfo}>
                                         <Text style={styles.name}>{patient.fullName}</Text>
-                                        <Text style={styles.meta}>{patient.neighborhood}</Text>
+                                        <Text style={styles.meta}>{patient.address.neighborhood}</Text>
                                     </View>
                                 </View>
 
@@ -230,7 +244,7 @@ export default function ProAppointment() {
                                 <InfoRow
                                     icon="map-pin"
                                     label="Endereço"
-                                    value={patient.address}
+                                    value={formatAddress(patient.address)}
                                 />
                             </View>
 
@@ -313,12 +327,6 @@ export default function ProAppointment() {
                                         selectionColor={colors.blue1}
                                         accessibilityLabel="Token de 4 dígitos do paciente"
                                     />
-
-                                    {booking.id === "booking-demo" && (
-                                        <Text style={styles.demoHint}>
-                                            Token de demonstração: 4821
-                                        </Text>
-                                    )}
 
                                     {tokenError && (
                                         <Text style={styles.tokenError}>{tokenError}</Text>
@@ -776,11 +784,6 @@ const styles = StyleSheet.create({
 
     tokenInputError: {
         borderColor: colors.red1,
-    },
-
-    demoHint: {
-        color: colors.blue1,
-        fontSize: 11,
     },
 
     tokenError: {

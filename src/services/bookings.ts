@@ -64,114 +64,47 @@ export type BookingTotals = {
 
 export const TRAVEL_FEE_PER_KM = 5
 
-function daysFromNow(days: number) {
-    const date = new Date()
+const BOOKINGS: Booking[] = []
 
-    // Meio-dia evita viradas de dia por causa de fuso horário / horário de verão.
-    date.setHours(12, 0, 0, 0)
-    date.setDate(date.getDate() + days)
+/**
+ * O backend devolve `date` como ISO e `time` como "HH:MM:SS". As telas
+ * comparam com chaves "AAAA-MM-DD" e "HH:MM", então normaliza na entrada.
+ */
+function normalizeBooking(raw: any): Booking {
+    const date = typeof raw?.date === "string"
+        ? raw.date.slice(0, 10)
+        : dateKey(new Date(raw?.date))
 
-    return dateKey(date)
+    const address = raw?.address ?? {}
+
+    return {
+        id: String(raw?.id ?? ""),
+        specialistCPF: String(raw?.specialistCPF ?? ""),
+        patientCPF: String(raw?.patientCPF ?? ""),
+        date,
+        time: String(raw?.time ?? "").slice(0, 5),
+        needs: raw?.needs ?? "",
+        price: Number(raw?.price ?? 0),
+        travelFee: Number(raw?.travelFee ?? 0),
+        total: Number(raw?.total ?? 0),
+        status: (raw?.status ?? "pending") as BookingStatus,
+        durationMinutes: Number(raw?.durationMinutes ?? 0),
+        distanceKm: Number(raw?.distanceKm ?? 0),
+        paymentStatus: raw?.paymentStatus ?? "pending",
+        address: {
+            zipCode: String(address.zipCode ?? address.zipcode ?? ""),
+            street: address.street ?? "",
+            streetNumber: String(address.streetNumber ?? ""),
+            neighborhood: address.neighborhood ?? "",
+            city: address.city ?? "",
+            state: address.state ?? "",
+        },
+    }
 }
 
-// Fica em memória durante a sessão até a integração com o backend.
-const BOOKINGS: Booking[] = []
-//     {
-//         id: "booking-demo",
-//         specialistId: "1",
-//         patientCPF: "1",
-//         date: daysFromNow(0),
-//         time: "10:30",
-//         needs: "Auxílio para locomoção (andador). Sequelas leves de AVC, foco em fisioterapia motora.",
-//         // Espelha calculateTotals() do Dr. Marcos Silva (R$ 150 + R$ 12 de deslocamento).
-//         price: 150,
-//         travelFee: 12,
-//         total: 162,
-//         status: "accepted",
-//         durationMinutes: 60,
-//         distanceKm: 2.4,
-//         paymentStatus: "pending",
-//     },
-//     {
-//         id: "booking-demo-pending",
-//         specialistId: "2",
-//         patientCPF: "1",
-//         date: daysFromNow(1),
-//         time: "14:00",
-//         needs: "Acompanhamento de pressão arterial e curativo simples.",
-//         // Espelha calculateTotals() da Dra. Clara Silveira (R$ 150 + R$ 9 de deslocamento).
-//         price: 150,
-//         travelFee: 9,
-//         total: 159,
-//         status: "pending",
-//         durationMinutes: 60,
-//         distanceKm: 1.8,
-//         paymentStatus: "pending",
-//     },
-//     {
-//         id: "booking-pro-antonio",
-//         specialistId: "1",
-//         patientId: "2",
-//         date: daysFromNow(0),
-//         time: "14:00",
-//         needs: "Fisioterapia motora para recuperação de cirurgia no quadril.",
-//         price: 150,
-//         travelFee: 16,
-//         total: 166,
-//         status: "accepted",
-//         durationMinutes: 60,
-//         distanceKm: 3.1,
-//         paymentStatus: "pending",
-//     },
-//     {
-//         id: "request-pro-helena",
-//         specialistId: "1",
-//         patientId: "3",
-//         date: daysFromNow(1),
-//         time: "09:00",
-//         needs: "Reabilitação de joelho e treino de equilíbrio.",
-//         price: 150,
-//         travelFee: 21,
-//         total: 171,
-//         status: "pending",
-//         durationMinutes: 60,
-//         distanceKm: 4.2,
-//         paymentStatus: "pending",
-//     },
-//     {
-//         id: "request-pro-jose",
-//         specialistId: "1",
-//         patientId: "4",
-//         date: daysFromNow(1),
-//         time: "14:00",
-//         needs: "Acompanhamento de pressão arterial e caminhada assistida.",
-//         price: 150,
-//         travelFee: 19,
-//         total: 169,
-//         status: "pending",
-//         durationMinutes: 60,
-//         distanceKm: 3.8,
-//         paymentStatus: "pending",
-//     },
-//     {
-//         id: "booking-pro-lucia",
-//         specialistId: "1",
-//         patientId: "5",
-//         date: daysFromNow(-1),
-//         time: "16:00",
-//         needs: "Avaliação inicial de mobilidade.",
-//         price: 150,
-//         travelFee: 25,
-//         total: 175,
-//         status: "rejected",
-//         durationMinutes: 60,
-//         distanceKm: 5,
-//         paymentStatus: "pending",
-//     },
-// ]
-
 export function calculateTotals(specialist: Specialist): BookingTotals {
-    const travelFee = Math.round(6 * TRAVEL_FEE_PER_KM)//(specialist.distanceKm * TRAVEL_FEE_PER_KM)
+    // A busca já devolve a distância do profissional até o paciente.
+    const travelFee = Math.round(specialist.distanceToUser * TRAVEL_FEE_PER_KM)
 
     return {
         price: specialist.pricePerHour,
@@ -300,7 +233,7 @@ export async function createBooking(input: CreateBookingInput): Promise<Booking>
         ...calculateTotals(specialist),
         status: "pending",
         durationMinutes: 60,
-        distanceKm: 100,//specialist.distanceKm,
+        distanceKm: specialist.distanceToUser,
         paymentStatus: "pending"
     }
 
@@ -331,7 +264,36 @@ export async function getBooking(id: string): Promise<Booking | null> {
     const booking = BOOKINGS.find((item) => item.id === id)
 
     // Cópia: quem consome não mexe no registro em memória sem passar pelo serviço.
-    return booking ? { ...booking } : null
+    if (booking) {
+        return { ...booking }
+    }
+
+    // Abrir direto por link não passa pela lista; busca o atendimento no backend.
+    try {
+        const response = await fetch(
+            `${process.env.EXPO_PUBLIC_APPT_API}/appointments/getOne/${encodeURIComponent(id)}`,
+        )
+
+        if (!response.ok) {
+            return null
+        }
+
+        const data = await response.json()
+
+        if (!data || typeof data !== "object" || !data.id) {
+            return null
+        }
+
+        const fetched = normalizeBooking(data)
+
+        BOOKINGS.push(fetched)
+
+        return { ...fetched }
+    } catch (error) {
+        console.error("Erro ao buscar atendimento:", error)
+
+        return null
+    }
 }
 
 /**
@@ -339,12 +301,8 @@ export async function getBooking(id: string): Promise<Booking | null> {
  * Sem patientCPF, devolve todos.
  */
 export async function listBookings(patientCPF?: string): Promise<Booking[]> {
-    try {
-        fetchAndSyncBookings(patientCPF);
-    } catch (error) {
-        console.error("Erro ao sincronizar agendamentos do paciente:", error)
-    }
-    
+    await fetchAndSyncBookings(patientCPF)
+
     return BOOKINGS
         .filter((booking) => patientCPF === undefined || booking.patientCPF === patientCPF)
         .map((booking) => ({ ...booking }))
@@ -353,12 +311,8 @@ export async function listBookings(patientCPF?: string): Promise<Booking[]> {
 
 /** Agenda do profissional, ordenada por data e horário. */
 export async function listSpecialistBookings(specialistCPF: string): Promise<Booking[]> {
-    try {
-        fetchAndSyncBookings(specialistCPF);
-    } catch (error) {
-        console.error("Erro ao sincronizar agendamentos do especialista:", error)
-    }
-    
+    await fetchAndSyncBookings(specialistCPF)
+
     return BOOKINGS
         .filter((booking) => booking.specialistCPF === specialistCPF)
         .map((booking) => ({ ...booking }))
@@ -419,20 +373,25 @@ export async function updateBookingStatus(
         return null
     }
 
-    booking.status = status
+    const response = await fetch(`${process.env.EXPO_PUBLIC_APPT_API}/appointments/${id}`, {
+        method: 'PATCH',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+        // O controller lê o id e os campos do corpo, não da rota.
+        body: JSON.stringify({ id, modifiedFields: { status } })
+    })
 
-    try {
-        await fetch(`${process.env.EXPO_PUBLIC_APPT_API}/appointments/${id}`, {
-            method: 'PATCH',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ status })
-        })
-    } catch (error) {
-        console.error("Erro ao atualizar status no servidor:", error)
+    if (!response.ok) {
+        const body = await response.json().catch(() => null)
+
+        throw new Error(
+            body?.error ?? body?.message ?? "Não foi possível atualizar o atendimento.",
+        )
     }
+
+    booking.status = status
 
     notify(booking)
 
@@ -485,28 +444,29 @@ export async function cancelBooking(id: string): Promise<Booking> {
     return (await updateBookingStatus(id, "cancelled"))!
 }
 
-export async function fetchAndSyncBookings(patientCPF?: string, specialistCPF?: string): Promise<Booking[]> {
+export async function fetchAndSyncBookings(cpf?: string): Promise<void> {
+    const base = `${process.env.EXPO_PUBLIC_APPT_API}/appointments/getAll`
+    const url = cpf ? `${base}/${encodeURIComponent(cpf)}` : `${base}/`
+
     try {
-        let url = `${process.env.EXPO_PUBLIC_APPT_API}/appointments/getAll/`
-        if (patientCPF) url += patientCPF
-        if (specialistCPF) url += specialistCPF
-        
-        // console.log("A url enviada para fetch é: ", url)
         const response = await fetch(url)
-        // console.log(response)
-        if (response.ok) {
-            const data: Booking[] = await response.json()
-            if (data != null) {
-                // Substitui ou mescla os dados no array em memória
-                BOOKINGS.length = 0 // limpa o array atual
-                BOOKINGS.push(...data) // insere os dados vindos do banco
-            }
+
+        if (!response.ok) {
+            return
         }
+
+        const data = await response.json()
+
+        // O backend devolve `null` quando o CPF não tem atendimentos.
+        if (!Array.isArray(data)) {
+            BOOKINGS.length = 0
+
+            return
+        }
+
+        BOOKINGS.length = 0
+        BOOKINGS.push(...data.map(normalizeBooking))
     } catch (error) {
         console.error("Erro ao buscar agendamentos do servidor:", error)
     }
-
-    if (patientCPF) return listBookings(patientCPF)
-    if (specialistCPF) return listBookings(specialistCPF)
-    else return []
 }

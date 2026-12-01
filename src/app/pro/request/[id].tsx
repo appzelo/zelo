@@ -21,7 +21,7 @@ import {
     isBookingConflict,
     rejectBooking,
 } from "../../../services/bookings"
-import { Patient, getPatientById } from "../../../services/patient"
+import { Patient, formatAddress, getPatientById } from "../../../services/patient"
 import { BOOKING_STATUS } from "../../../utils/constants/bookingStatus"
 import Avatar from "../../../components/Avatar"
 import AppButton from "../../../components/AppButton"
@@ -57,7 +57,7 @@ export default function ProRequest() {
 
         getBooking(id).then(async (found) => {
             const foundPatient = found
-                ? await getPatientById(found.patientId)
+                ? await getPatientById(found.patientCPF)
                 : null
 
             if (!active) {
@@ -169,7 +169,7 @@ export default function ProRequest() {
 
                                 <View style={styles.patientInfo}>
                                     <Text style={styles.name}>{patient.fullName}</Text>
-                                    <Text style={styles.meta}>{patient.neighborhood}</Text>
+                                    <Text style={styles.meta}>{patient.address.neighborhood}</Text>
                                 </View>
                             </View>
 
@@ -196,7 +196,7 @@ export default function ProRequest() {
                             <InfoRow
                                 icon="map-pin"
                                 label="Endereço"
-                                value={patient.address}
+                                value={formatAddress(patient.address)}
                             />
                         </View>
 

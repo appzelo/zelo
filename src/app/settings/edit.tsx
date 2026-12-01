@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { FormProvider, useForm } from "react-hook-form"
 import { colors } from "../../utils/constants/colors"
 import {
-    formatAddress,
     formatShortName,
     getPatient,
     updatePatient,
@@ -69,12 +68,12 @@ export default function EditProfile() {
                 fullName: found.fullName,
                 email: found.email,
                 phone: found.phone,
-                zipCode: found.zipCode,
-                street: found.street,
-                streetNumber: found.streetNumber,
-                neighborhood: found.neighborhood,
-                city: found.city,
-                state: found.state,
+                zipCode: found.address.zipCode,
+                street: found.address.street,
+                streetNumber: found.address.streetNumber,
+                neighborhood: found.address.neighborhood,
+                city: found.address.city,
+                state: found.address.state,
             })
 
             setLoaded(true)
@@ -103,13 +102,15 @@ export default function EditProfile() {
                 : formatShortName(data.fullName),
             email: data.email,
             phone: data.phone,
-            zipCode: data.zipCode,
-            street: data.street,
-            streetNumber: data.streetNumber,
-            neighborhood: data.neighborhood,
-            city: data.city,
-            state: data.state,
-            address: formatAddress(data),
+            address: {
+                ...current.address,
+                zipCode: data.zipCode,
+                street: data.street,
+                streetNumber: data.streetNumber,
+                neighborhood: data.neighborhood,
+                city: data.city,
+                state: data.state,
+            },
         })
 
         setSaved(true)

@@ -20,7 +20,7 @@ import {
     subscribeBooking,
 } from "../../services/bookings"
 import { Specialist, getSpecialist } from "../../services/specialists"
-import { Patient, getPatient } from "../../services/patient"
+import { Patient, formatAddress, getPatient } from "../../services/patient"
 import {
     Consultation,
     getConsultation,
@@ -61,7 +61,7 @@ export default function AppointmentDetail() {
 
             const [foundSpecialist, currentPatient, foundConsultation, foundToken] =
                 await Promise.all([
-                    getSpecialist(found.specialistId),
+                    getSpecialist(found.specialistCPF),
                     getPatient(),
                     getConsultation(found.id),
                     getPatientToken(found.id),
@@ -126,7 +126,7 @@ export default function AppointmentDetail() {
 
                             <View style={styles.specialistInfo}>
                                 <Text style={styles.specialistName}>
-                                    {specialist.name}
+                                    {specialist.fullName}
                                 </Text>
                                 <Text style={styles.specialistSpecialty}>
                                     {specialist.specialty}
@@ -151,7 +151,7 @@ export default function AppointmentDetail() {
                         <InfoRow
                             icon="map-pin"
                             label="Endereço"
-                            value={patient.address}
+                            value={formatAddress(patient.address)}
                         />
                     </View>
 

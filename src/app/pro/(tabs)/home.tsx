@@ -30,13 +30,11 @@ import {
     getSpecialistAvailability,
     saveSpecialistAvailability,
 } from "../../../services/specialistAvailability"
+import { getSpecialistSession } from "../../../services/session"
 import AppHeader from "../../../components/AppHeader"
 import StatTile from "../../../components/StatTile"
 import Avatar from "../../../components/Avatar"
 import Icon, { IconName } from "../../../components/Icon"
-
-/** Profissional logado no modo demonstração (Dr. Marcos). */
-const SPECIALIST_ID = "1"
 
 const CONFIRMED_STATUSES = ["accepted", "in_progress"]
 
@@ -52,14 +50,25 @@ export default function ProHome() {
 
     const load = useCallback(() => {
         let mounted = true
+        const cpf = getSpecialistSession()
+
+        if (!cpf) {
+            setSpecialist(null)
+            setVisits([])
+            setAvailability(null)
+
+            return () => {
+                mounted = false
+            }
+        }
 
         Promise.all([
-            getSpecialist(SPECIALIST_ID),
-            listSpecialistBookings(SPECIALIST_ID),
-            getSpecialistAvailability(SPECIALIST_ID),
+            getSpecialist(cpf),
+            listSpecialistBookings(cpf),
+            getSpecialistAvailability(cpf),
         ]).then(async ([foundSpecialist, bookings, foundAvailability]) => {
             const patients = await Promise.all(
-                bookings.map((booking) => getPatientById(booking.patientId)),
+                bookings.map((booking) => getPatientById(booking.patientCPF)),
             )
 
             if (!mounted) {
@@ -139,7 +148,7 @@ export default function ProHome() {
     return (
         <View style={styles.container}>
             <AppHeader
-                title={specialist ? `Olá, ${shortName(specialist.name)}` : "Início"}
+                title={specialist ? `Olá, ${shortName(specialist.fullName)}` : "Início"}
                 onSettings={() => router.push("/pro/settings")}
             />
 
@@ -156,10 +165,10 @@ export default function ProHome() {
                         <Avatar size={50} />
 
                         <View style={styles.profileInfo}>
-                            <Text style={styles.profileName}>{specialist.name}</Text>
+                            <Text style={styles.profileName}>{specialist.fullName}</Text>
                             <Text style={styles.profileSpecialty}>{specialist.specialty}</Text>
                             <Text style={styles.profileLicense}>
-                                {`${specialist.license} • Ativo e regular`}
+                                {`${specialist.professionalID} • Ativo e regular`}
                             </Text>
                         </View>
                     </View>
@@ -322,7 +331,7 @@ function UpcomingVisitRow({ visit }: { visit: Visit }) {
                     {`${booking.time} • ${patient.fullName}`}
                 </Text>
                 <Text style={styles.visitMeta} numberOfLines={1}>
-                    {`${patient.neighborhood} • ${formatDistance(booking.distanceKm)} • ${formatDurationLong(booking.durationMinutes)}`}
+                    {`${patient.address.neighborhood} • ${formatDistance(booking.distanceKm)} • ${formatDurationLong(booking.durationMinutes)}`}
                 </Text>
             </View>
         </View>
@@ -371,7 +380,7 @@ function QuickAction({ icon, label, onPress }: QuickActionProps) {
     )
 }
 
-/** "Dr. Marcos Silva" -> "Dr. Marcos" */
+/** "João Pedro Silva" -> "João Pedro" */
 function shortName(name: string) {
     return name.trim().split(/\s+/).slice(0, 2).join(" ")
 }

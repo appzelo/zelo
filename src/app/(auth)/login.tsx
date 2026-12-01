@@ -4,6 +4,7 @@ import { colors } from "../../utils/constants/colors"
 import AppButton from "../../components/AppButton"
 import AppInput from "../../components/AppInput"
 import { useForm, FormProvider } from "react-hook-form"
+import { clearSpecialistSession, setSpecialistSession } from "../../services/session"
 
 export default function Login() {
     type LoginForm = {
@@ -54,6 +55,7 @@ export default function Login() {
         }
 
         if (commonLoginPassed) {
+            clearSpecialistSession()
             // Entrar leva para a home e remove o login do histórico.
             router.replace({
                 pathname: "/home",
@@ -62,6 +64,7 @@ export default function Login() {
                 }
             });
         } else if (specialistLoginPassed) {
+            setSpecialistSession(data.cpf)
             router.replace({
                 pathname: "/pro/home",
                 params: {

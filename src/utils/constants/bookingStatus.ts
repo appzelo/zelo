@@ -52,4 +52,11 @@ export const BOOKING_STATUS: Record<BookingStatus, StatusMeta> = {
         color: colors.red1,
         background: colors.red2,
     },
+    cancelled: {
+        label: "Cancelado",
+        shortLabel: "Cancelado",
+        requestLabel: "Cancelada",
+        color: colors.gray2,
+        background: colors.gray3,
+    },
 }

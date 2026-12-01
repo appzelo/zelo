@@ -11,6 +11,7 @@ import {
 import { router } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { colors } from "../../../utils/constants/colors"
+import { clearSpecialistSession } from "../../../services/session"
 import AppButton from "../../../components/AppButton"
 import BackHeader from "../../../components/BackHeader"
 import Icon, { IconName } from "../../../components/Icon"
@@ -41,7 +42,10 @@ export default function ProSettings() {
                 {
                     text: "Sair",
                     style: "destructive",
-                    onPress: () => router.replace("/login"),
+                    onPress: () => {
+                        clearSpecialistSession()
+                        router.replace("/login")
+                    },
                 },
             ],
         )

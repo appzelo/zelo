@@ -20,7 +20,7 @@ export async function getTracking(bookingId: string): Promise<Tracking | null> {
         return null
     }
 
-    const specialist = await getSpecialist(booking.specialistId)
+    const specialist = await getSpecialist(booking.specialistCPF)
 
     if (!specialist) {
         return null
@@ -28,7 +28,7 @@ export async function getTracking(bookingId: string): Promise<Tracking | null> {
 
     return {
         status: "on_the_way",
-        etaMinutes: Math.max(5, Math.round(specialist.distanceKm * 6)),
+        etaMinutes: Math.max(5, Math.round(specialist.distanceToUser * 6)),
         traffic: "Livre",
     }
 }

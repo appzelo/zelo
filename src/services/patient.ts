@@ -22,103 +22,36 @@ export type Patient = {
     phone: string,
 }
 
-// Dados temporários até a integração com o backend.
-// let PATIENT: Patient //= {
-    // cpf: "1",
-    // name: "Maria das Dores",
-    // fullName: "Maria das Dores Oliveira",
-    // birthDate: "1952-04-15",
-    // gender: "Feminino",
-    // address: "Avenida Paulista, 1578 - Bela Vista, São Paulo - SP",
-    // zipCode: "01310-100",
-    // street: "Avenida Paulista",
-    // streetNumber: "1578",
-    // neighborhood: "Bela Vista",
-    // city: "São Paulo",
-    // state: "SP",
-    // email: "maria.oliveira@email.com",
-    // phone: "(11) 98765-4321",
-//}
+/**
+ * O backend guarda o endereço como JSON com `zipcode` e devolve `birthDate`
+ * como ISO. Normaliza uma vez para o formato usado pelas telas.
+ */
+function normalizePatient(raw: any): Patient {
+    const address = raw?.address ?? {}
+    const fullName = raw?.fullName ?? raw?.name ?? ""
 
-// Pacientes dos atendimentos do profissional no modo demonstração.
-const EXTRA_PATIENTS: Patient[] = [
-    {
-        cpf: "2",
-        name: "Antônio Pereira",
-        fullName: "Antônio Pereira",
-        birthDate: "1951-03-18",
-        gender: "Masculino",
+    return {
+        cpf: String(raw?.cpf ?? ""),
+        name: raw?.name ?? formatShortName(fullName),
+        fullName,
+        birthDate: typeof raw?.birthDate === "string"
+            ? raw.birthDate.slice(0, 10)
+            : "",
+        gender: raw?.gender ?? "",
         address: {
-            zipCode: "04005-001",
-            street: "Rua Abílio Soares",
-            streetNumber: "640",
-            neighborhood: "Paraíso",
-            city: "São Paulo",
-            state: "SP",
-            lat: 10,
-            long: 10
+            zipCode: String(address.zipCode ?? address.zipcode ?? ""),
+            street: address.street ?? "",
+            streetNumber: String(address.streetNumber ?? ""),
+            neighborhood: address.neighborhood ?? "",
+            city: address.city ?? "",
+            state: address.state ?? "",
+            lat: Number(address.lat ?? 0),
+            long: Number(address.long ?? 0),
         },
-        email: "antonio.pereira@email.com",
-        phone: "(11) 97654-3210",
-    },
-    {
-        cpf: "3",
-        name: "Helena Costa",
-        fullName: "Helena Costa",
-        birthDate: "1949-11-05",
-        gender: "Feminino",
-        address: {
-            zipCode: "01302-001",
-            street: "Rua da Consolação",
-            streetNumber: "2140",
-            neighborhood: "Consolação",
-            city: "São Paulo",
-            state: "SP",
-            lat: 10,
-            long: 10
-        },
-        email: "helena.costa@email.com",
-        phone: "(11) 96543-2109",
-    },
-    {
-        cpf: "4",
-        name: "José Almeida",
-        fullName: "José Almeida",
-        birthDate: "1947-07-22",
-        gender: "Masculino",
-        address: {
-            zipCode: "01506-000",
-            street: "Rua Galvão Bueno",
-            streetNumber: "512",
-            neighborhood: "Liberdade",
-            city: "São Paulo",
-            state: "SP",
-            lat: 10,
-            long: 10
-        },
-        email: "jose.almeida@email.com",
-        phone: "(11) 95432-1098",
-    },
-    {
-        cpf: "5",
-        name: "Lúcia Fernandes",
-        fullName: "Lúcia Fernandes",
-        birthDate: "1953-02-14",
-        gender: "Feminino",
-        address: {
-            zipCode: "01426-001",
-            street: "Rua Oscar Freire",
-            streetNumber: "980",
-            neighborhood: "Jardins",
-            city: "São Paulo",
-            state: "SP",
-            lat: 10,
-            long: 10
-        },
-        email: "lucia.fernandes@email.com",
-        phone: "(11) 94321-0987",
-    },
-]
+        email: raw?.email ?? "",
+        phone: String(raw?.phone ?? ""),
+    }
+}
 
 export async function setPatient(cpf: string): Promise<void> {
     const response = await fetch(`${process.env.EXPO_PUBLIC_USER_API}/commonUsers/${cpf}`, {
@@ -129,14 +62,9 @@ export async function setPatient(cpf: string): Promise<void> {
         }
     })
 
-    const responseJson: Patient = await response.json()
+    const responseJson = await response.json()
 
-    console.log("Resposta da API:", responseJson)
-    console.log("Full name recebido:", responseJson.fullName)
-
-    patient = responseJson;
-    patient.name = formatShortName(patient.fullName);
-    // console.log("PACIENTE ARMZENADO: ", patient)
+    patient = normalizePatient(responseJson)
 }
 
 // Mantido em memória para que as edições do perfil valham durante a sessão.
@@ -147,16 +75,48 @@ export function hasPatient(): boolean {
 }
 
 export async function getPatient(): Promise<Patient> {
-    // console.log("PACIENTE RECUPERADO: ", patient)
     return patient
 }
 
 export async function getPatientById(cpf: string): Promise<Patient | null> {
-    if (cpf === patient.cpf) {
+    const id = cpf.replace(/[[\]]/g, "")
+
+    if (!id) {
+        return null
+    }
+
+    if (patient && patient.cpf === id) {
         return patient
     }
 
-    return EXTRA_PATIENTS.find((item) => item.cpf === cpf) ?? null
+    try {
+        const response = await fetch(
+            `${process.env.EXPO_PUBLIC_USER_API}/commonUsers/${encodeURIComponent(id)}`,
+            {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                }
+            },
+        )
+
+        if (!response.ok) {
+            return null
+        }
+
+        const data = await response.json()
+
+        if (!data || typeof data !== "object" || !data.cpf) {
+            return null
+        }
+
+        return normalizePatient(data)
+    } catch (error) {
+        console.error("Erro ao buscar paciente:", error)
+
+        return null
+    }
 }
 
 export async function updatePatient(

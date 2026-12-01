@@ -30,6 +30,7 @@ import {
     getSpecialistAvailability,
     saveSpecialistAvailability,
 } from "../../../services/specialistAvailability"
+import { getSpecialistSession } from "../../../services/session"
 import AppHeader from "../../../components/AppHeader"
 import AppButton from "../../../components/AppButton"
 import Icon from "../../../components/Icon"
@@ -37,9 +38,6 @@ import MonthCalendar from "../../../components/MonthCalendar"
 import RangeSlider from "../../../components/RangeSlider"
 import StatusChip from "../../../components/StatusChip"
 import WorkingHoursModal from "../../../components/WorkingHoursModal"
-
-/** Profissional logado no modo demonstração (Dr. Marcos). */
-const SPECIALIST_ID = "1"
 
 const CONFIRMED_STATUSES: Booking["status"][] = ["accepted", "in_progress", "completed"]
 
@@ -76,8 +74,15 @@ export default function ProAgenda() {
 
     const loadAvailability = useCallback(() => {
         let active = true
+        const cpf = getSpecialistSession()
 
-        getSpecialistAvailability(SPECIALIST_ID).then((found) => {
+        if (!cpf) {
+            return () => {
+                active = false
+            }
+        }
+
+        getSpecialistAvailability(cpf).then((found) => {
             if (active && !dirtyRef.current) {
                 setAvailability(found)
             }
@@ -100,10 +105,19 @@ export default function ProAgenda() {
 
     const loadVisits = useCallback(() => {
         let active = true
+        const cpf = getSpecialistSession()
 
-        listSpecialistBookings(SPECIALIST_ID).then(async (bookings) => {
+        if (!cpf) {
+            setVisits([])
+
+            return () => {
+                active = false
+            }
+        }
+
+        listSpecialistBookings(cpf).then(async (bookings) => {
             const patients = await Promise.all(
-                bookings.map((booking) => getPatientById(booking.patientId)),
+                bookings.map((booking) => getPatientById(booking.patientCPF)),
             )
 
             if (!active) {
@@ -455,7 +469,7 @@ function VisitRow({ visit }: { visit: Visit }) {
                 </View>
 
                 <Text style={styles.visitMeta} numberOfLines={1}>
-                    {`${patient.neighborhood} • ${formatDistance(booking.distanceKm)}`}
+                    {`${patient.address.neighborhood} • ${formatDistance(booking.distanceKm)}`}
                 </Text>
             </View>
 
