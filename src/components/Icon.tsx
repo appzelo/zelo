@@ -29,6 +29,8 @@ export type IconName =
     | "play"
     | "stop"
     | "cash"
+    | "card"
+    | "qr-code"
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"]
 
@@ -64,6 +66,8 @@ const ICONS: Record<IconName, IoniconName> = {
     play: "play-circle-outline",
     stop: "stop-circle-outline",
     cash: "cash-outline",
+    card: "card-outline",
+    "qr-code": "qr-code-outline",
 }
 
 type IconProps = {

@@ -16,6 +16,9 @@ import {
     isValidPhone,
     isValidUF,
 } from "../../utils/validation"
+import { parseMoney } from "../../utils/mask"
+import { paymentMethodsToFlags } from "../../services/specialists"
+import PaymentMethodsField from "../../components/PaymentMethodsField"
 import { useForm, FormProvider } from "react-hook-form"
 
 const MIN_DISTANCE_KM = 2
@@ -36,6 +39,8 @@ export default function SpecialistRegister() {
         state: string,
         specialty: string, 
         maxDistance: number,
+        pricePerHour: string,
+        paymentMethods: string[],
         address: {
             zipcode: string,
             street: string,
@@ -59,6 +64,8 @@ export default function SpecialistRegister() {
             state: "",
             specialty: "",
             maxDistance: MIN_DISTANCE_KM,
+            pricePerHour: "",
+            paymentMethods: [],
             address: {
                 zipcode: "",
                 street: "",
@@ -71,14 +78,24 @@ export default function SpecialistRegister() {
     })
 
     const onSubmit = async (data: SpecialistRegisterForm) => {
-        console.log(data)
+        // `confirmPassword` só existe no app; o backend recebe apenas os campos do cadastro.
+        const { confirmPassword, pricePerHour, paymentMethods, ...rest } = data
+
+        const payload = {
+            ...rest,
+            pricePerHour: parseMoney(pricePerHour),
+            ...paymentMethodsToFlags(paymentMethods),
+        }
+
+        console.log(payload)
+
         await fetch(`${process.env.EXPO_PUBLIC_USER_API}/specialistUsers`, {
             method: 'POST',
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify(data),
+            body: JSON.stringify(payload),
         })
         .then(async response => {
             console.log(await response.text());
@@ -336,6 +353,34 @@ export default function SpecialistRegister() {
                             maxValue={50} 
                             metricUnit="km"
                         ></AppSlider>
+
+                        <SectionText 
+                            title="Valores e Pagamento" 
+                            showDescription={true}
+                            description="Defina quanto custa sua hora de atendimento e como prefere receber."
+                            titleStyle={{fontSize: 18}}
+                        ></SectionText>
+                        <AppInput
+                            name="pricePerHour"
+                            showLabel
+                            label="Valor por hora (R$)"
+                            placeholder="Ex.: 150,00"
+                            keyboardType="decimal-pad"
+                            mask="money"
+                            rules={{
+                                validate: (value) => parseMoney(value) > 0
+                                    || "Informe um valor por hora maior que zero.",
+                            }}
+                            required
+                        ></AppInput>
+                        <PaymentMethodsField
+                            name="paymentMethods"
+                            rules={{
+                                validate: (value) => (
+                                    Array.isArray(value) && value.length > 0
+                                ) || "Selecione ao menos uma forma de pagamento.",
+                            }}
+                        />
                     </FormProvider>
                     <AppButton text="Salvar e Continuar" onPress={form.handleSubmit(onSubmit)}></AppButton>
                 </ScrollView>
