@@ -29,8 +29,30 @@ export type Specialist = {
 /** Campos editáveis na tela de perfil do especialista. */
 export type SpecialistProfileInput = Pick<
     Specialist,
-    "fullName" | "specialty" | "professionalID" | "email" | "phone" | "address"
+    | "fullName"
+    | "specialty"
+    | "professionalID"
+    | "email"
+    | "phone"
+    | "address"
+    | "pricePerHour"
+    | "paymentMethods"
 >
+
+/** Formato aceito pelo backend nas colunas `pix`, `credito` e `dinheiro`. */
+export type PaymentFlags = {
+    pix: boolean,
+    credito: boolean,
+    dinheiro: boolean,
+}
+
+export function paymentMethodsToFlags(methods: string[]): PaymentFlags {
+    return {
+        pix: methods.includes("Pix"),
+        credito: methods.includes("Cartão de Crédito"),
+        dinheiro: methods.includes("Dinheiro"),
+    }
+}
 
 // Dados temporários até a integração com o backend.
 // Basta trocar o corpo das funções por um fetch.
@@ -163,6 +185,11 @@ async function fillSpecialistsList(userUF: string, userLat:number, userLng: numb
         // O backend ainda não devolve todos os campos usados pelos filtros.
         SPECIALISTS = responseJson.map((specialist): Specialist => ({
             ...specialist,
+            rating: specialist.rating ?? 0,
+            pricePerHour: specialist.pricePerHour ?? 0,
+            paymentMethods: Array.isArray(specialist.paymentMethods)
+                ? specialist.paymentMethods
+                : [],
             distanceToUser: specialist.distanceToUser ?? 0,
             availableToday: specialist.availableToday ?? false,
             address: {

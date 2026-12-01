@@ -17,20 +17,29 @@ import {
     getSpecialist,
     updateSpecialist,
 } from "../../../services/specialists"
+import { formatMoneyInput, parseMoney } from "../../../utils/mask"
 import AppButton from "../../../components/AppButton"
 import AppInput from "../../../components/AppInput"
 import BackHeader from "../../../components/BackHeader"
+import PaymentMethodsField from "../../../components/PaymentMethodsField"
 import SectionText from "../../../components/SectionText"
 
 /** Profissional logado no modo demonstração (Dr. Marcos). */
 const SPECIALIST_ID = "1"
 
-const EMPTY_FORM: SpecialistProfileInput = {
+/** O valor é digitado como texto mascarado e convertido no envio. */
+type ProProfileForm = Omit<SpecialistProfileInput, "pricePerHour"> & {
+    pricePerHour: string,
+}
+
+const EMPTY_FORM: ProProfileForm = {
     fullName: "",
     specialty: "",
     professionalID: "",
     email: "",
     phone: "",
+    pricePerHour: "",
+    paymentMethods: [],
     address: {
         zipcode: "",
         street: "",
@@ -47,7 +56,7 @@ export default function ProEditProfile() {
     const [loaded, setLoaded] = useState(false)
     const [saved, setSaved] = useState(false)
 
-    const form = useForm<SpecialistProfileInput>({
+    const form = useForm<ProProfileForm>({
         defaultValues: EMPTY_FORM,
     })
 
@@ -65,6 +74,8 @@ export default function ProEditProfile() {
                 professionalID: found.professionalID,
                 email: found.email,
                 phone: found.phone,
+                pricePerHour: formatMoneyInput(found.pricePerHour),
+                paymentMethods: found.paymentMethods ?? [],
                 address: found.address ?? EMPTY_FORM.address,
             })
 
@@ -83,8 +94,13 @@ export default function ProEditProfile() {
         return () => subscription.unsubscribe()
     }, [form])
 
-    async function onSubmit(data: SpecialistProfileInput) {
-        await updateSpecialist(SPECIALIST_ID, data)
+    async function onSubmit(data: ProProfileForm) {
+        const { pricePerHour, ...rest } = data
+
+        await updateSpecialist(SPECIALIST_ID, {
+            ...rest,
+            pricePerHour: parseMoney(pricePerHour),
+        })
 
         setSaved(true)
         Keyboard.dismiss()
@@ -242,6 +258,36 @@ export default function ProEditProfile() {
                                         required
                                     />
                                 </View>
+                            </View>
+
+                            <SectionText
+                                title="Valores e pagamento"
+                                titleStyle={styles.sectionTitle}
+                            />
+
+                            <View style={styles.section}>
+                                <AppInput
+                                    name="pricePerHour"
+                                    showLabel
+                                    label="Valor por hora (R$)"
+                                    placeholder="Ex.: 150,00"
+                                    keyboardType="decimal-pad"
+                                    mask="money"
+                                    rules={{
+                                        validate: (value) => parseMoney(value) > 0
+                                            || "Informe um valor por hora maior que zero.",
+                                    }}
+                                    required
+                                />
+
+                                <PaymentMethodsField
+                                    name="paymentMethods"
+                                    rules={{
+                                        validate: (value) => (
+                                            Array.isArray(value) && value.length > 0
+                                        ) || "Selecione ao menos uma forma de pagamento.",
+                                    }}
+                                />
                             </View>
 
                             {saved && (

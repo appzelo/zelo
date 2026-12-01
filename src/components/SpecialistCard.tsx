@@ -1,5 +1,6 @@
 import { View, Text, Pressable, StyleSheet } from "react-native"
 import { colors } from "../utils/constants/colors"
+import { formatCurrency } from "../utils/format"
 import { Specialist } from "../services/specialists"
 import Avatar from "./Avatar"
 
@@ -46,7 +47,7 @@ export default function SpecialistCard({
                 <Text style={styles.distance}>{specialist.distanceToUser} km de distância</Text>
 
                 <View style={styles.priceBox}>
-                    <Text style={styles.price}>R$ {specialist.pricePerHour}</Text>
+                    <Text style={styles.price}>{formatCurrency(specialist.pricePerHour)}</Text>
                     <Text style={styles.perHour}>/h</Text>
                 </View>
             </View>
