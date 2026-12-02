@@ -115,7 +115,7 @@ function normalizeSpecialist(raw: any): Specialist {
         ) / 10,
         maxDistance: Number(raw?.maxDistance ?? 0),
         paymentMethods,
-        availableToday: raw?.availableToday ?? false,
+        availableToday: Boolean(raw?.availableToday),
         address: {
             zipcode: String(address.zipcode ?? address.zipCode ?? ""),
             street: address.street ?? "",

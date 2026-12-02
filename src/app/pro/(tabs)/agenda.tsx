@@ -6,6 +6,7 @@ import {
     Pressable,
     Switch,
     ActivityIndicator,
+    Alert,
     StyleSheet,
 } from "react-native"
 import { router, useFocusEffect } from "expo-router"
@@ -242,6 +243,13 @@ export default function ProAgenda() {
             }
 
             savedTimer.current = setTimeout(() => setSaved(false), 2600)
+        } catch (error) {
+            Alert.alert(
+                "Não foi possível salvar",
+                error instanceof Error
+                    ? error.message
+                    : "Tente novamente em instantes.",
+            )
         } finally {
             setSaving(false)
         }
