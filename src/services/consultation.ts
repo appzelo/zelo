@@ -23,16 +23,26 @@ function generateToken() {
     return String(Math.floor(1000 + Math.random() * 9000))
 }
 
+function normalizeToken(token: string | undefined) {
+    return token && /^\d{4}$/.test(token) ? token : null
+}
+
 function getRecord(booking: Booking): ConsultationRecord {
     const existing = CONSULTATIONS.get(booking.id)
+    const backendToken = normalizeToken(booking.token)
 
     if (existing) {
+        // O backend é a fonte da verdade quando devolve o token da consulta.
+        if (backendToken) {
+            existing.token = backendToken
+        }
+
         return existing
     }
 
     const record: ConsultationRecord = {
         bookingId: booking.id,
-        token: generateToken(),
+        token: backendToken ?? generateToken(),
         startedAt: null,
         endedAt: null,
         paymentStatus: booking.paymentStatus ?? "pending",
@@ -68,7 +78,38 @@ export async function verifyToken(bookingId: string, token: string): Promise<boo
         return false
     }
 
-    return getRecord(booking).token === token.trim()
+    const provided = token.trim()
+    const api = process.env.EXPO_PUBLIC_APPT_API
+
+    // Quando o backend está acessível, ele confere o token gravado na consulta.
+    if (api) {
+        try {
+            const response = await fetch(
+                `${api}/appointments/${encodeURIComponent(bookingId)}/verify-token`,
+                {
+                    method: "POST",
+                    headers: {
+                        Accept: "application/json",
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ token: provided }),
+                },
+            )
+
+            if (response.ok) {
+                const data = await response.json().catch(() => null)
+
+                if (typeof data?.valid === "boolean") {
+                    return data.valid
+                }
+            }
+        } catch (error) {
+            console.error("Erro ao validar token no servidor:", error)
+        }
+    }
+
+    // Sem rede, usa o token que veio junto com a consulta.
+    return getRecord(booking).token === provided
 }
 
 export type StartResult =

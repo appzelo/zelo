@@ -30,6 +30,8 @@ export type Booking = {
     distanceKm: number,
     /** Pagamento combinado direto com o profissional. */
     paymentStatus?: PaymentStatus,
+    /** Código de 4 dígitos gerado pelo backend para iniciar a consulta. */
+    token?: string,
     address: {
         zipCode: string,
         street: string,
@@ -91,6 +93,8 @@ function normalizeBooking(raw: any): Booking {
         durationMinutes: Number(raw?.durationMinutes ?? 0),
         distanceKm: Number(raw?.distanceKm ?? 0),
         paymentStatus: raw?.paymentStatus ?? "pending",
+        token: typeof raw?.token === "string" && /^\d{4}$/.test(raw.token)
+            ? raw.token : undefined,
         address: {
             zipCode: String(address.zipCode ?? address.zipcode ?? ""),
             street: address.street ?? "",
@@ -214,7 +218,6 @@ export async function getPatientDayBooking(
 }
 
 export async function createBooking(input: CreateBookingInput): Promise<Booking> {
-    console.log("criando consulta")
     const specialist = await getSpecialist(input.specialistCPF)
 
     if (!specialist) {
@@ -241,20 +244,30 @@ export async function createBooking(input: CreateBookingInput): Promise<Booking>
 
     notify(booking)
 
-    console.log("tentando salvar no banco de dados")
-    await fetch(`${process.env.EXPO_PUBLIC_APPT_API}/appointments`, {
-        method: 'POST',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(booking),
-    })
-    .then(async response => {
-        console.log("oi")
-        const responseJson = await response.json();
-        console.log(responseJson);
-    })
+    try {
+        const response = await fetch(`${process.env.EXPO_PUBLIC_APPT_API}/appointments`, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(booking),
+        })
+
+        if (response.ok) {
+            // O backend gera o token; guarda o mesmo valor no registro local
+            // para a tela do paciente já mostrar o código correto.
+            const data = await response.json().catch(() => null)
+            const token = typeof data?.token === "string" ? data.token : null
+
+            if (token && /^\d{4}$/.test(token)) {
+                booking.token = token
+                notify(booking)
+            }
+        }
+    } catch (error) {
+        console.error("Erro ao salvar atendimento no servidor:", error)
+    }
 
     // Cópia, como em getBooking(): o consumidor não mexe no registro em memória.
     return { ...booking }
