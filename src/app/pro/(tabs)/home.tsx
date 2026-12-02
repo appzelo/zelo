@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
     View,
     Text,
@@ -27,10 +27,12 @@ import { Specialist, getSpecialist } from "../../../services/specialists"
 import { Patient, getPatientById } from "../../../services/patient"
 import {
     SpecialistAvailability,
+    createDefaultSpecialistAvailability,
     getSpecialistAvailability,
     saveSpecialistAvailability,
 } from "../../../services/specialistAvailability"
 import { getSpecialistSession } from "../../../services/session"
+import { withTimeout } from "../../../utils/async"
 import AppHeader from "../../../components/AppHeader"
 import StatTile from "../../../components/StatTile"
 import Avatar from "../../../components/Avatar"
@@ -45,8 +47,14 @@ type Visit = {
 
 export default function ProHome() {
     const [specialist, setSpecialist] = useState<Specialist | null>(null)
-    const [visits, setVisits] = useState<Visit[] | null>(null)
+    const [visits, setVisits] = useState<Visit[]>([])
     const [availability, setAvailability] = useState<SpecialistAvailability | null>(null)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+    const [syncError, setSyncError] = useState<string | null>(null)
+
+    // O spinner só aparece na primeira carga; voltar para a aba não pisca.
+    const loadedRef = useRef(false)
 
     const load = useCallback(() => {
         let mounted = true
@@ -56,19 +64,53 @@ export default function ProHome() {
             setSpecialist(null)
             setVisits([])
             setAvailability(null)
+            setLoading(false)
 
             return () => {
                 mounted = false
             }
         }
 
+        if (!loadedRef.current) {
+            setLoading(true)
+        }
+
+        setError(null)
+
+        const specialistPromise = withTimeout(getSpecialist(cpf), 8000, null)
+
+        // Mostra o perfil assim que ele chega; agenda e disponibilidade
+        // continuam carregando sem prender a tela no spinner.
+        specialistPromise.then((foundSpecialist) => {
+            if (!mounted) {
+                return
+            }
+
+            setSpecialist(foundSpecialist)
+            setLoading(false)
+
+            if (!foundSpecialist) {
+                setError(
+                    "Não foi possível carregar seu perfil. Verifique a conexão e tente novamente.",
+                )
+            }
+        })
+
         Promise.all([
-            getSpecialist(cpf),
-            listSpecialistBookings(cpf),
-            getSpecialistAvailability(cpf),
+            specialistPromise,
+            withTimeout(listSpecialistBookings(cpf), 8000, []),
+            withTimeout(
+                getSpecialistAvailability(cpf),
+                8000,
+                createDefaultSpecialistAvailability(cpf),
+            ),
         ]).then(async ([foundSpecialist, bookings, foundAvailability]) => {
             const patients = await Promise.all(
-                bookings.map((booking) => getPatientById(booking.patientCPF)),
+                bookings.map((booking) => withTimeout(
+                    getPatientById(booking.patientCPF),
+                    8000,
+                    null,
+                )),
             )
 
             if (!mounted) {
@@ -84,6 +126,25 @@ export default function ProHome() {
                     return patient ? [{ booking, patient }] : []
                 }),
             )
+
+            if (!foundSpecialist) {
+                setError(
+                    "Não foi possível carregar seu perfil. Verifique a conexão e tente novamente.",
+                )
+            }
+        }).catch((loadError) => {
+            console.error("Erro ao carregar a home do profissional:", loadError)
+
+            if (mounted) {
+                setError(
+                    "Não foi possível carregar seus dados agora. Tente novamente.",
+                )
+            }
+        }).finally(() => {
+            if (mounted) {
+                loadedRef.current = true
+                setLoading(false)
+            }
         })
 
         return () => {
@@ -129,7 +190,15 @@ export default function ProHome() {
 
         setAvailability(next)
 
-        await saveSpecialistAvailability(next)
+        try {
+            await saveSpecialistAvailability(next)
+            setSyncError(null)
+        } catch (error) {
+            console.error("Erro ao sincronizar disponibilidade:", error)
+            setSyncError(
+                "Disponibilidade atualizada neste aparelho, mas não foi possível sincronizar com o servidor.",
+            )
+        }
     }
 
     const pendingRequests = (visits ?? []).filter(
@@ -152,15 +221,45 @@ export default function ProHome() {
                 onSettings={() => router.push("/pro/settings")}
             />
 
-            {visits === null || !specialist || !availability ? (
+            {loading && !specialist ? (
                 <View style={styles.centered}>
                     <ActivityIndicator color={colors.blue1} />
+                </View>
+            ) : !specialist ? (
+                <View style={styles.centered}>
+                    <View style={styles.errorIcon}>
+                        <Icon name="alert" size={22} color={colors.red1} />
+                    </View>
+
+                    <Text style={styles.errorTitle}>Perfil indisponível</Text>
+                    <Text style={styles.errorText}>
+                        {error ?? "Não foi possível carregar seus dados agora."}
+                    </Text>
+
+                    <Pressable
+                        style={({ pressed }) => [
+                            styles.retryButton,
+                            pressed && styles.retryButtonPressed,
+                        ]}
+                        onPress={load}
+                        accessibilityRole="button"
+                    >
+                        <Icon name="arrow-right" size={17} color={colors.blue1} />
+                        <Text style={styles.retryText}>Tentar novamente</Text>
+                    </Pressable>
                 </View>
             ) : (
                 <ScrollView
                     contentContainerStyle={styles.scroll}
                     showsVerticalScrollIndicator={false}
                 >
+                    {error && (
+                        <View style={styles.syncBanner}>
+                            <Icon name="alert" size={17} color={colors.red1} />
+                            <Text style={styles.syncBannerText}>{error}</Text>
+                        </View>
+                    )}
+
                     <View style={styles.profile}>
                         <Avatar size={50} />
 
@@ -202,6 +301,10 @@ export default function ProHome() {
                             style={styles.switch}
                         />
                     </View>
+
+                    {syncError && (
+                        <Text style={styles.syncError}>{syncError}</Text>
+                    )}
 
                     <View style={styles.stats}>
                         <StatTile
@@ -409,7 +512,82 @@ const styles = StyleSheet.create({
     centered: {
         alignItems: "center",
         flex: 1,
+        gap: 10,
         justifyContent: "center",
+        paddingBottom: 40,
+        paddingHorizontal: 12,
+    },
+
+    errorIcon: {
+        alignItems: "center",
+        backgroundColor: colors.red2,
+        borderRadius: 24,
+        height: 48,
+        justifyContent: "center",
+        width: 48,
+    },
+
+    errorTitle: {
+        color: colors.dark1,
+        fontSize: 17,
+        fontWeight: "bold",
+        textAlign: "center",
+    },
+
+    errorText: {
+        color: colors.gray2,
+        fontSize: 12.5,
+        lineHeight: 18,
+        maxWidth: 300,
+        textAlign: "center",
+    },
+
+    retryButton: {
+        alignItems: "center",
+        backgroundColor: colors.white2,
+        borderColor: colors.blue1,
+        borderRadius: 10,
+        borderWidth: 1.5,
+        flexDirection: "row",
+        gap: 8,
+        height: 46,
+        justifyContent: "center",
+        marginTop: 4,
+        paddingHorizontal: 18,
+    },
+
+    retryButtonPressed: {
+        backgroundColor: colors.blue2,
+    },
+
+    retryText: {
+        color: colors.blue1,
+        fontSize: 14,
+        fontWeight: "bold",
+    },
+
+    syncBanner: {
+        alignItems: "flex-start",
+        backgroundColor: colors.red2,
+        borderRadius: 10,
+        flexDirection: "row",
+        gap: 8,
+        paddingHorizontal: 11,
+        paddingVertical: 9,
+    },
+
+    syncBannerText: {
+        color: colors.red1,
+        flex: 1,
+        fontSize: 12,
+        lineHeight: 17,
+    },
+
+    syncError: {
+        color: colors.red1,
+        fontSize: 11.5,
+        lineHeight: 16,
+        paddingHorizontal: 2,
     },
 
     scroll: {
