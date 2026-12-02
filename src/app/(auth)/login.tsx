@@ -9,13 +9,13 @@ import { clearSpecialistSession, setSpecialistSession } from "../../services/ses
 export default function Login() {
     type LoginForm = {
         cpf: string,
-        senha: string,
+        pass: string,
     }
 
     const form = useForm<LoginForm>({
         defaultValues: {
             cpf: "",
-            senha: "",
+            pass: "",
         }
     })
 
@@ -32,7 +32,7 @@ export default function Login() {
         })
         .then(async response => {
             const responseJson = await response.json();
-            if (responseJson.message !== "Usuário inexistente") {
+            if (responseJson.message !== "Usuário inexistente" && responseJson.message !== "Informações inseridas incorretas") {
                 commonLoginPassed = true;
             }
         })
@@ -48,7 +48,7 @@ export default function Login() {
             })
             .then(async response => {
                 const responseJson = await response.json();
-                if (responseJson.message !== "Usuário inexistente") {
+                if (responseJson.message !== "Usuário inexistente" && responseJson.message !== "Informações inseridas incorretas") {
                     specialistLoginPassed = true;
                 }
             })
@@ -98,7 +98,7 @@ export default function Login() {
                             ></AppInput>
                             <View style={styles.passwordGroup}>
                                 <AppInput 
-                                    name="senha"
+                                    name="pass"
                                     showLabel
                                     label="Senha" 
                                     placeholder="Digite sua senha" 
