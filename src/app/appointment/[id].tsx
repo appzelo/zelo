@@ -15,6 +15,7 @@ import {
     formatWeekdayDateKey,
 } from "../../utils/format"
 import {
+    BOOKING_POLL_MS,
     Booking,
     getBooking,
     refreshBooking,
@@ -88,7 +89,7 @@ export default function AppointmentDetail() {
         // profissional. Atualizações locais também chegam pelo subscribe.
         const interval = setInterval(() => {
             refreshBooking(id)
-        }, 5000)
+        }, BOOKING_POLL_MS)
 
         return () => {
             active = false

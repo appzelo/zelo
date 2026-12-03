@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { colors } from "../../utils/constants/colors"
 import { dateKey, formatCurrency, formatDateKey } from "../../utils/format"
 import {
+    BOOKING_POLL_MS,
     Booking,
     listBookings,
     subscribeBookings,
@@ -65,6 +66,13 @@ export default function Schedule() {
     // Relê ao voltar para a aba e a cada mudança de status.
     useFocusEffect(load)
     useEffect(() => subscribeBookings(load), [load])
+
+    // O profissional pode aceitar/iniciar em outro aparelho.
+    useEffect(() => {
+        const interval = setInterval(load, BOOKING_POLL_MS)
+
+        return () => clearInterval(interval)
+    }, [load])
 
     const today = dateKey(new Date())
     const upcoming = items?.filter((item) => item.booking.date >= today) ?? []
@@ -160,17 +168,17 @@ function ScheduleCard({ booking, specialist }: ScheduleCardProps) {
     const status = BOOKING_STATUS[booking.status]
 
     function handlePress() {
-        // Confirmado abre a Consulta Confirmada; os outros estados reaproveitam
-        // a tela de acompanhamento da solicitação.
-        if (booking.status === "accepted") {
-            router.push(`/appointment/${booking.id}`)
+        // Só a solicitação pendente (ou recusada) usa a tela de etapas.
+        // Confirmado, em atendimento e concluído abrem a Consulta.
+        if (booking.status === "pending" || booking.status === "rejected") {
+            router.push({
+                pathname: "/booking/sent",
+                params: { bookingId: booking.id },
+            })
             return
         }
 
-        router.push({
-            pathname: "/booking/sent",
-            params: { bookingId: booking.id },
-        })
+        router.push(`/appointment/${booking.id}`)
     }
 
     return (

@@ -17,6 +17,7 @@ import {
     formatRelativeDayKey,
 } from "../../utils/format"
 import {
+    BOOKING_POLL_MS,
     Booking,
     listBookings,
 } from "../../services/bookings"
@@ -48,9 +49,11 @@ export default function Home() {
         useCallback(() => {
             let active = true
 
-            async function load() {
+            async function load(showLoading = true) {
                 try {
-                    setLoaded(false)
+                    if (showLoading) {
+                        setLoaded(false)
+                    }
 
                     if (cpf) {
                         await setPatient(cpf)
@@ -117,8 +120,15 @@ export default function Home() {
             
             load()
 
+            // O aceite/início da consulta acontece no aparelho do profissional.
+            // Atualiza a home sem piscar o spinner.
+            const interval = setInterval(() => {
+                load(false)
+            }, BOOKING_POLL_MS)
+
             return () => {
                 active = false
+                clearInterval(interval)
             }
         }, [cpf])
     )

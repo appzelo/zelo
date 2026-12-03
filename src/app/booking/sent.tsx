@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from "react-native"
 import { router, useLocalSearchParams } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { colors } from "../../utils/constants/colors"
 import { formatShortDateKey } from "../../utils/format"
-import { Booking, getBooking, subscribeBooking } from "../../services/bookings"
+import {
+    BOOKING_POLL_MS,
+    Booking,
+    getBooking,
+    refreshBooking,
+    subscribeBooking,
+} from "../../services/bookings"
 import { Specialist, getSpecialist } from "../../services/specialists"
 import { Patient, getPatient } from "../../services/patient"
 import AppButton from "../../components/AppButton"
@@ -22,40 +28,68 @@ export default function BookingSent() {
     const [patient, setPatient] = useState<Patient | null>(null)
     const [loaded, setLoaded] = useState(false)
 
+    // Abre a Consulta Confirmada assim que o profissional aceita. A checagem
+    // fica separada para valer tanto na carga inicial quanto no polling.
+    const openIfAccepted = useCallback((current: Booking) => {
+        const accepted = current.status === "accepted"
+            || current.status === "in_progress"
+            || current.status === "completed"
+
+        if (accepted && !redirected.current) {
+            redirected.current = true
+            router.replace(`/appointment/${current.id}`)
+        }
+    }, [])
+
     useEffect(() => {
         let active = true
 
-        getBooking(bookingId).then(async (found) => {
-            if (!active) {
-                return
-            }
+        // Sempre relê do backend: o aceite acontece no aparelho do profissional.
+        refreshBooking(bookingId)
+            .then((refreshed) => refreshed ?? getBooking(bookingId))
+            .then(async (found) => {
+                if (!active) {
+                    return
+                }
 
-            if (!found) {
+                if (!found) {
+                    setLoaded(true)
+                    return
+                }
+
+                const [foundSpecialist, currentPatient] = await Promise.all([
+                    getSpecialist(found.specialistCPF),
+                    getPatient(),
+                ])
+
+                if (!active) {
+                    return
+                }
+
+                setBooking(found)
+                setSpecialist(foundSpecialist)
+                setPatient(currentPatient)
                 setLoaded(true)
-                return
+                openIfAccepted(found)
+            })
+
+        // Enquanto a tela está aberta, acompanha o aceite/recusa do profissional.
+        const interval = setInterval(async () => {
+            const refreshed = await refreshBooking(bookingId)
+
+            if (refreshed) {
+                setBooking(refreshed)
+                openIfAccepted(refreshed)
             }
-
-            const [foundSpecialist, currentPatient] = await Promise.all([
-                getSpecialist(found.specialistCPF),
-                getPatient(),
-            ])
-
-            if (!active) {
-                return
-            }
-
-            setBooking(found)
-            setSpecialist(foundSpecialist)
-            setPatient(currentPatient)
-            setLoaded(true)
-        })
+        }, BOOKING_POLL_MS)
 
         return () => {
             active = false
+            clearInterval(interval)
         }
-    }, [bookingId])
+    }, [bookingId, openIfAccepted])
 
-    // Assim que o profissional aceita, a tela vira a Consulta Confirmada.
+    // Atualizações locais também chegam por aqui.
     useEffect(() => {
         if (!bookingId) {
             return
@@ -63,13 +97,9 @@ export default function BookingSent() {
 
         return subscribeBooking(bookingId, (updated) => {
             setBooking(updated)
-
-            if (updated.status === "accepted" && !redirected.current) {
-                redirected.current = true
-                router.replace(`/appointment/${updated.id}`)
-            }
+            openIfAccepted(updated)
         })
-    }, [bookingId])
+    }, [bookingId, openIfAccepted])
 
     const rejected = booking?.status === "rejected"
 

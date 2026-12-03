@@ -66,6 +66,9 @@ export type BookingTotals = {
 
 export const TRAVEL_FEE_PER_KM = 5
 
+/** Intervalo usado pelas telas do paciente para refletir mudanças do profissional. */
+export const BOOKING_POLL_MS = 5000
+
 const BOOKINGS: Booking[] = []
 
 /**
