@@ -17,6 +17,7 @@ import {
 import {
     Booking,
     getBooking,
+    refreshBooking,
     subscribeBooking,
 } from "../../services/bookings"
 import { Specialist, getSpecialist } from "../../services/specialists"
@@ -49,44 +50,55 @@ export default function AppointmentDetail() {
     const load = useCallback(() => {
         let active = true
 
-        getBooking(id).then(async (found) => {
-            if (!active) {
-                return
-            }
+        // Sempre relê do backend: o profissional pode ter iniciado ou
+        // encerrado a consulta em outro aparelho.
+        refreshBooking(id)
+            .then((refreshed) => refreshed ?? getBooking(id))
+            .then(async (found) => {
+                if (!active) {
+                    return
+                }
 
-            if (!found) {
+                if (!found) {
+                    setLoaded(true)
+                    return
+                }
+
+                const [foundSpecialist, currentPatient, foundConsultation, foundToken] =
+                    await Promise.all([
+                        getSpecialist(found.specialistCPF),
+                        getPatient(),
+                        getConsultation(found.id),
+                        getPatientToken(found.id),
+                    ])
+
+                if (!active) {
+                    return
+                }
+
+                setBooking(found)
+                setSpecialist(foundSpecialist)
+                setPatient(currentPatient)
+                setConsultation(foundConsultation)
+                setToken(foundToken)
                 setLoaded(true)
-                return
-            }
+            })
 
-            const [foundSpecialist, currentPatient, foundConsultation, foundToken] =
-                await Promise.all([
-                    getSpecialist(found.specialistCPF),
-                    getPatient(),
-                    getConsultation(found.id),
-                    getPatientToken(found.id),
-                ])
-
-            if (!active) {
-                return
-            }
-
-            setBooking(found)
-            setSpecialist(foundSpecialist)
-            setPatient(currentPatient)
-            setConsultation(foundConsultation)
-            setToken(foundToken)
-            setLoaded(true)
-        })
+        // Enquanto a tela está aberta, acompanha o status alterado pelo
+        // profissional. Atualizações locais também chegam pelo subscribe.
+        const interval = setInterval(() => {
+            refreshBooking(id)
+        }, 5000)
 
         return () => {
             active = false
+            clearInterval(interval)
         }
     }, [id])
 
     // Relê ao voltar para a tela e quando o profissional muda o status.
     useFocusEffect(load)
-    useEffect(() => subscribeBooking(id, load), [id, load])
+    useEffect(() => subscribeBooking(id, (updated) => setBooking(updated)), [id])
 
     return (
         <View style={styles.container}>
@@ -204,10 +216,16 @@ function TokenCard({ booking, token }: { booking: Booking, token: string | null 
         <View style={styles.tokenCard}>
             <View style={styles.tokenHeader}>
                 <View style={styles.tokenIcon}>
-                    <Icon name="lock" size={17} color={colors.green1} />
+                    <Icon
+                        name={inProgress ? "checkmark-circle" : "lock"}
+                        size={17}
+                        color={colors.green1}
+                    />
                 </View>
 
-                <Text style={styles.tokenTitle}>Seu token de atendimento</Text>
+                <Text style={styles.tokenTitle}>
+                    {inProgress ? "Consulta iniciada" : "Seu token de atendimento"}
+                </Text>
             </View>
 
             {token ? (
@@ -216,7 +234,7 @@ function TokenCard({ booking, token }: { booking: Booking, token: string | null 
 
                     <Text style={styles.tokenHint}>
                         {inProgress
-                            ? "Atendimento em andamento. Você pode mostrar este código novamente se precisar."
+                            ? "O especialista iniciou o atendimento. Ele será encerrado por ele ao final da consulta."
                             : "Mostre este código ao especialista para iniciar a consulta."}
                     </Text>
                 </>

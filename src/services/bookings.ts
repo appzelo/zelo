@@ -285,6 +285,17 @@ export async function getBooking(id: string): Promise<Booking | null> {
     }
 
     // Abrir direto por link não passa pela lista; busca o atendimento no backend.
+    return refreshBooking(id)
+}
+
+/**
+ * Relê o atendimento direto do backend e atualiza o cache local.
+ *
+ * Diferente de getBooking(), ignora o que está em memória. É usado pelas
+ * telas que precisam refletir mudanças feitas em outro aparelho, como o
+ * profissional iniciando ou encerrando a consulta.
+ */
+export async function refreshBooking(id: string): Promise<Booking | null> {
     try {
         const response = await fetch(
             `${process.env.EXPO_PUBLIC_APPT_API}/appointments/getOne/${encodeURIComponent(id)}`,
@@ -301,8 +312,21 @@ export async function getBooking(id: string): Promise<Booking | null> {
         }
 
         const fetched = normalizeBooking(data)
+        const index = BOOKINGS.findIndex((item) => item.id === fetched.id)
+        const current = index >= 0 ? BOOKINGS[index] : null
+        const changed = !current
+            || JSON.stringify(current) !== JSON.stringify(fetched)
 
-        BOOKINGS.push(fetched)
+        if (index >= 0) {
+            BOOKINGS[index] = fetched
+        } else {
+            BOOKINGS.push(fetched)
+        }
+
+        // Só avisa as telas quando algo realmente mudou.
+        if (changed) {
+            notify(fetched)
+        }
 
         return { ...fetched }
     } catch (error) {

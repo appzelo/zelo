@@ -84,8 +84,8 @@ export default function BookingSent() {
             description: rejected
                 ? `${specialist?.fullName ?? "O profissional"} não pôde atender este horário.`
                 : specialist
-                    ? `${specialist.fullName} está revisando a rota e os detalhes médicos.`
-                    : "O profissional está revisando a rota e os detalhes médicos.",
+                    ? `${specialist.fullName} está revisando os detalhes do atendimento.`
+                    : "O profissional está revisando os detalhes do atendimento.",
             state: rejected ? "rejected" : "current",
         },
     ]
@@ -94,7 +94,7 @@ export default function BookingSent() {
     if (!rejected) {
         steps.push({
             title: "Atendimento Domiciliar",
-            description: "Acompanhe o trajeto em tempo real no app.",
+            description: "O profissional realizará o atendimento no endereço informado.",
             state: "pending",
         })
     }
