@@ -219,13 +219,13 @@ export async function getPatientDayBooking(
 
 export async function createBooking(input: CreateBookingInput): Promise<Booking> {
     const specialist = await getSpecialist(input.specialistCPF)
-
+    console.log("estou criando consulta")
     if (!specialist) {
         throw new Error("Especialista não encontrado")
     }
 
     const conflict = findConflict(input)
-
+    console.log("conflito: ", conflict)
     if (conflict) {
         throw new BookingConflictError(conflict)
     }
@@ -264,6 +264,9 @@ export async function createBooking(input: CreateBookingInput): Promise<Booking>
                 booking.token = token
                 notify(booking)
             }
+        } 
+        if (!response.ok) {
+            console.log("Resposta não ok:", response.status, await response.text())
         }
     } catch (error) {
         console.error("Erro ao salvar atendimento no servidor:", error)

@@ -118,7 +118,7 @@ export async function getSpecialistAvailability(
         return cloneAvailability(cached)
     }
 
-    const api = process.env.EXPO_PUBLIC_USER_API
+    const api = process.env.EXPO_PUBLIC_APPT_API
 
     if (api) {
         try {
@@ -166,7 +166,7 @@ export async function saveSpecialistAvailability(
     // Atualiza o cache antes da rede para a tela responder na hora.
     AVAILABILITIES.set(availability.specialistId, normalized)
 
-    const api = process.env.EXPO_PUBLIC_USER_API
+    const api = process.env.EXPO_PUBLIC_APPT_API
 
     if (!api) {
         return cloneAvailability(normalized)

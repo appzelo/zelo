@@ -14,7 +14,7 @@ export type Slot = {
  */
 export async function getDaySlots(specialistId: string, date: string): Promise<Slot[]> {
     const [slots, booked] = await Promise.all([
-        getAvailability(specialistId),
+        getAvailability(specialistId, date),
         getBookedTimes(specialistId, date),
     ])
 

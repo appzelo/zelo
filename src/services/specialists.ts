@@ -178,19 +178,19 @@ export async function getSpecialist(cpf: string): Promise<Specialist | null> {
 }
 
 export async function updateSpecialist(
-    cpf: string,
+    cpfNonNormal: string,
     input: SpecialistProfileInput,
 ): Promise<Specialist | null> {
-    const id = normalizeCPF(cpf)
+    const cpf = normalizeCPF(cpfNonNormal)
 
-    if (!id) {
+    if (!cpf) {
         return null
     }
 
     const { paymentMethods, ...fields } = input
 
     const response = await fetch(
-        `${process.env.EXPO_PUBLIC_USER_API}/specialistUsers/${encodeURIComponent(id)}`,
+        `${process.env.EXPO_PUBLIC_USER_API}/specialistUsers/${encodeURIComponent(cpf)}`,
         {
             method: "PATCH",
             headers: {
@@ -198,7 +198,7 @@ export async function updateSpecialist(
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                cpf: id,
+                cpf: cpf,
                 modifiedFields: {
                     ...fields,
                     ...paymentMethodsToFlags(paymentMethods),
@@ -216,13 +216,27 @@ export async function updateSpecialist(
     }
 
     // Relê o perfil para devolver exatamente o que ficou gravado no banco.
-    return fetchSpecialist(id)
+    return fetchSpecialist(cpf)
 }
 
-export async function getAvailability(id: string): Promise<string[]> {
-    const specialist = await getSpecialist(id)
+export async function getAvailability(cpf: string, date: string): Promise<string[]> {
+    const id = normalizeCPF(cpf)
+    if (!id) return []
 
-    return specialist ? AVAILABLE_SLOTS : []
+    try {
+        const response = await fetch(
+            `${process.env.EXPO_PUBLIC_APPT_API}/appointments/availability/${encodeURIComponent(id)}?date=${date}`,
+            { headers: { Accept: "application/json" } },
+        )
+
+        if (!response.ok) return []
+
+        const slots = await response.json()
+        return Array.isArray(slots) ? slots : []
+    } catch (error) {
+        console.error("Erro ao buscar disponibilidade:", error)
+        return []
+    }
 }
 
 async function fetchSpecialist(cpf: string): Promise<Specialist | null> {
