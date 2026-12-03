@@ -40,13 +40,6 @@ export default function Register() {
                         onPress={() => setSelectedCard("patient")}
                     ></ProfileCard>
                     <ProfileCard 
-                        icon="people"
-                        title="Sou Familiar/Responsável" 
-                        description="Quero contratar e acompanhar atendimentos para um familiar de minha responsabilidade." 
-                        selected={selectedCard === "guardian"} 
-                        onPress={() => setSelectedCard("guardian")}
-                    ></ProfileCard>
-                    <ProfileCard 
                         icon="medkit"
                         title="Sou Especialista da Saúde" 
                         description="Sou enfermeiro, fisio ou médico e quero oferecer meus serviços domiciliares." 
