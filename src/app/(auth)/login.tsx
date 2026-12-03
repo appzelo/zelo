@@ -1,16 +1,50 @@
-import { View, Text, StyleSheet, Pressable, Image, TouchableWithoutFeedback, Keyboard } from "react-native"
+import { useEffect, useState } from "react"
+import {
+    View,
+    Text,
+    StyleSheet,
+    Pressable,
+    Image,
+    ScrollView,
+    KeyboardAvoidingView,
+    Platform,
+} from "react-native"
 import { router } from "expo-router"
 import { colors } from "../../utils/constants/colors"
 import AppButton from "../../components/AppButton"
 import AppInput from "../../components/AppInput"
+import FormError from "../../components/FormError"
 import { useForm, FormProvider } from "react-hook-form"
 import { clearSpecialistSession, setSpecialistSession } from "../../services/session"
 
+type LoginForm = {
+    cpf: string,
+    pass: string,
+}
+
+/** Tenta entrar em uma das áreas. Resposta 200 significa credenciais válidas. */
+async function attemptLogin(
+    area: "commonUsers" | "specialistUsers",
+    data: LoginForm,
+) {
+    const response = await fetch(
+        `${process.env.EXPO_PUBLIC_USER_API}/${area}/login`,
+        {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(data),
+        },
+    )
+
+    return response.ok
+}
+
 export default function Login() {
-    type LoginForm = {
-        cpf: string,
-        pass: string,
-    }
+    const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState<string | null>(null)
 
     const form = useForm<LoginForm>({
         defaultValues: {
@@ -19,66 +53,77 @@ export default function Login() {
         }
     })
 
-    const onSubmit = async (data: LoginForm) => {
-        let [commonLoginPassed, specialistLoginPassed] = [false, false];
-        
-        await fetch(`${process.env.EXPO_PUBLIC_USER_API}/commonUsers/login`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(data)
-        })
-        .then(async response => {
-            const responseJson = await response.json();
-            if (responseJson.message !== "Usuário inexistente" && responseJson.message !== "Informações inseridas incorretas") {
-                commonLoginPassed = true;
-            }
-        })
+    const cpf = form.watch("cpf")
+    const pass = form.watch("pass")
 
-        if (!commonLoginPassed) {
-            await fetch(`${process.env.EXPO_PUBLIC_USER_API}/specialistUsers/login`, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(data)
-            })
-            .then(async response => {
-                const responseJson = await response.json();
-                if (responseJson.message !== "Usuário inexistente" && responseJson.message !== "Informações inseridas incorretas") {
-                    specialistLoginPassed = true;
-                }
-            })
+    // Ao corrigir os dados, o erro da tentativa anterior deixa de fazer sentido.
+    useEffect(() => {
+        setError(null)
+    }, [cpf, pass])
+
+    function handleEnter() {
+        // Limpa também quando a validação dos campos bloqueia o envio.
+        setError(null)
+        form.handleSubmit(onSubmit)()
+    }
+
+    const onSubmit = async (data: LoginForm) => {
+        if (submitting) {
+            return
         }
 
-        if (commonLoginPassed) {
-            clearSpecialistSession()
-            // Entrar leva para a home e remove o login do histórico.
-            router.replace({
-                pathname: "/home",
-                params: {
-                    cpf: data.cpf
-                }
-            });
-        } else if (specialistLoginPassed) {
-            setSpecialistSession(data.cpf)
-            router.replace({
-                pathname: "/pro/home",
-                params: {
-                    cpf: data.cpf
-                }
-            });
-        } else {
-            console.log("USUÁRIO NÃO ENCONTRADO")
+        setSubmitting(true)
+        setError(null)
+
+        try {
+            const commonLoginPassed = await attemptLogin("commonUsers", data)
+
+            if (commonLoginPassed) {
+                clearSpecialistSession()
+                // Entrar leva para a home e remove o login do histórico.
+                router.replace({
+                    pathname: "/home",
+                    params: {
+                        cpf: data.cpf
+                    }
+                })
+                return
+            }
+
+            const specialistLoginPassed = await attemptLogin("specialistUsers", data)
+
+            if (specialistLoginPassed) {
+                setSpecialistSession(data.cpf)
+                router.replace({
+                    pathname: "/pro/home",
+                    params: {
+                        cpf: data.cpf
+                    }
+                })
+                return
+            }
+
+            setError("CPF ou senha incorretos. Confira os dados e tente novamente.")
+            setSubmitting(false)
+        } catch (loginError) {
+            console.error("Erro ao entrar:", loginError)
+            setError("Não foi possível conectar. Verifique sua internet e tente novamente.")
+            setSubmitting(false)
         }
     }
 
     return (
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-            <View style={styles.container}>
+        <KeyboardAvoidingView
+            style={styles.container}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+            <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
+            >
                 <View style={styles.content}>
                     <View style={styles.header}>
                         {/* <Text style={styles.title}>ZELO</Text> */}
@@ -95,6 +140,8 @@ export default function Login() {
                                 placeholder="Digite seu CPF"
                                 keyboardType="number-pad"
                                 mask="cpf"
+                                rules={{ required: "Informe seu CPF." }}
+                                required
                             ></AppInput>
                             <View style={styles.passwordGroup}>
                                 <AppInput 
@@ -103,6 +150,8 @@ export default function Login() {
                                     label="Senha" 
                                     placeholder="Digite sua senha" 
                                     secureTextEntry={true}
+                                    rules={{ required: "Informe sua senha." }}
+                                    required
                                 ></AppInput>
 
                                 <Pressable
@@ -120,29 +169,48 @@ export default function Login() {
 
                 <View style={styles.footer}>
                     <View style={styles.buttonGroup}>
-                        <AppButton text="Entrar" onPress={form.handleSubmit(onSubmit)}></AppButton>
+                        <FormError message={error} />
+                        <AppButton
+                            text="Entrar"
+                            onPress={handleEnter}
+                            loading={submitting}
+                        ></AppButton>
                         <View style={styles.divider}></View>
                         <Text style={styles.signupLabel}>Novo por aqui?</Text>
-                        <AppButton text="Criar conta" onPress={() => router.push("/register")} variant="secondary"></AppButton>
+                        <AppButton
+                            text="Criar conta"
+                            onPress={() => router.push("/register")}
+                            variant="secondary"
+                            disabled={submitting}
+                        ></AppButton>
                     </View>
                 </View>
-            </View>
-        </TouchableWithoutFeedback>
+            </ScrollView>
+        </KeyboardAvoidingView>
     )
 }
 
 const styles = StyleSheet.create({
     container: {
-        alignSelf: "center",
         backgroundColor: colors.white1,
         flex: 1,
-        paddingTop: 100,
-        paddingHorizontal: "5%",
         width: "100%",
+    },
+
+    scroll: {
+        flex: 1,
+        width: "100%",
+    },
+
+    scrollContent: {
+        flexGrow: 1,
+        justifyContent: "space-between",
+        paddingBottom: 70,
+        paddingHorizontal: "5%",
+        paddingTop: 100,
     },
     
     content: {
-        flex: 1,
         gap: 25,
     },
 
@@ -209,7 +277,6 @@ const styles = StyleSheet.create({
 
     footer: {
         alignItems: "center",
-        paddingBottom: 70,
         width: "100%",
     },
     

@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from "react-native"
+import { View, Text, Pressable, ActivityIndicator, StyleSheet } from "react-native"
 import { colors } from "../utils/constants/colors"
 import Icon, { IconName } from "./Icon"
 
@@ -8,6 +8,8 @@ type AppButtonProps = {
 	variant?: "primary" | "secondary" | "danger",
 	icon?: IconName,
 	disabled?: boolean,
+	/** Mostra o indicador de carregamento e bloqueia novos toques. */
+	loading?: boolean,
 }
 
 export default function AppButton({
@@ -16,8 +18,13 @@ export default function AppButton({
 	variant = "primary",
 	icon,
 	disabled = false,
+	loading = false,
 }: AppButtonProps) {
 	const primary = variant === "primary"
+	const blocked = disabled || loading
+	const iconColor = primary
+		? colors.white2
+		: variant === "danger" ? colors.red1 : colors.blue1
 
 	return (
 		<Pressable 
@@ -26,19 +33,23 @@ export default function AppButton({
 				primary && styles.primaryButton,
 				variant === "secondary" && styles.secondaryButton,
 				variant === "danger" && styles.dangerButton,
-				disabled && styles.disabled,
+				blocked && styles.disabled,
 			]} 
 			onPress={onPress}
-			disabled={disabled}
+			disabled={blocked}
+			accessibilityRole="button"
+			accessibilityState={{ disabled: blocked, busy: loading }}
 		>
 			<View style={styles.content}>
-				{icon && (
+				{loading ? (
+					<ActivityIndicator size="small" color={iconColor} />
+				) : icon ? (
 					<Icon
 						name={icon}
 						size={18}
-						color={primary ? colors.white2 : variant === "danger" ? colors.red1 : colors.blue1}
+						color={iconColor}
 					/>
-				)}
+				) : null}
 				<Text 
 					style={[
 						styles.buttonText, 

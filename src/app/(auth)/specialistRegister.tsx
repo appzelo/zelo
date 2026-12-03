@@ -6,6 +6,7 @@ import { colors } from "../../utils/constants/colors"
 import AppInput from "../../components/AppInput"
 import AppButton from "../../components/AppButton"
 import AppSlider from "../../components/AppSlider"
+import FormError from "../../components/FormError"
 import RegistrationSuccess from "../../components/RegistrationSuccess"
 import { useState } from "react"
 import {
@@ -27,6 +28,8 @@ export default function SpecialistRegister() {
     const insets = useSafeAreaInsets()
 
     const [submitted, setSubmitted] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState<string | null>(null)
 
     type SpecialistRegisterForm = {
         fullName: string,
@@ -78,6 +81,13 @@ export default function SpecialistRegister() {
     })
 
     const onSubmit = async (data: SpecialistRegisterForm) => {
+        if (submitting) {
+            return
+        }
+
+        setSubmitting(true)
+        setError(null)
+
         // `confirmPassword` só existe no app; o backend recebe apenas os campos do cadastro.
         const { confirmPassword, pricePerHour, paymentMethods, ...rest } = data
 
@@ -87,22 +97,39 @@ export default function SpecialistRegister() {
             ...paymentMethodsToFlags(paymentMethods),
         }
 
-        console.log(payload)
+        try {
+            const response = await fetch(
+                `${process.env.EXPO_PUBLIC_USER_API}/specialistUsers`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                },
+            )
 
-        await fetch(`${process.env.EXPO_PUBLIC_USER_API}/specialistUsers`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-        })
-        .then(async response => {
-            console.log(await response.text());
-            if (await response.status === 201) {
-                setSubmitted(true);
+            if (response.ok) {
+                setSubmitted(true)
+                return
             }
-        })
+
+            const body = await response.json().catch(() => null)
+            const message = typeof body?.message === "string"
+                ? body.message
+                : null
+
+            setError(
+                message
+                    ?? "Não foi possível concluir o cadastro. Tente novamente.",
+            )
+        } catch (registrationError) {
+            console.error("Erro ao cadastrar especialista:", registrationError)
+            setError("Não foi possível conectar. Verifique sua internet e tente novamente.")
+        }
+
+        setSubmitting(false)
     }
 
     if (submitted) {
@@ -382,7 +409,12 @@ export default function SpecialistRegister() {
                             }}
                         />
                     </FormProvider>
-                    <AppButton text="Salvar e Continuar" onPress={form.handleSubmit(onSubmit)}></AppButton>
+                    <FormError message={error} />
+                    <AppButton
+                        text="Salvar e Continuar"
+                        onPress={form.handleSubmit(onSubmit)}
+                        loading={submitting}
+                    ></AppButton>
                 </ScrollView>
             </KeyboardAvoidingView>
         </View>

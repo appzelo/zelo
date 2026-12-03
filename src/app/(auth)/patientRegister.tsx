@@ -6,6 +6,7 @@ import SectionText from "../../components/SectionText"
 import { colors } from "../../utils/constants/colors"
 import AppInput from "../../components/AppInput"
 import AppButton from "../../components/AppButton"
+import FormError from "../../components/FormError"
 import RegistrationSuccess from "../../components/RegistrationSuccess"
 import {
     MIN_PASSWORD_LENGTH,
@@ -61,30 +62,55 @@ export default function patientRegister() {
     const insets = useSafeAreaInsets()
 
     const [submitted, setSubmitted] = useState(false)
-
+    const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState<string | null>(null)
 
     const onSubmit = async (data: PatientRegisterForm) => {
-        console.log(data);
-        
+        if (submitting) {
+            return
+        }
+
+        setSubmitting(true)
+        setError(null)
+
         // ===== Formatting fields to fit to DB specifications =====
         const interDate = data.birthDate.replaceAll("/", "-");
         const reverseDate = interDate.split("-").reverse().join("-");
-        data.birthDate = reverseDate;
+        const payload = { ...data, birthDate: reverseDate };
 
-        await fetch(`${process.env.EXPO_PUBLIC_USER_API}/commonUsers`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(data),
-        })
-        .then(async response => {
-            console.log(await response.text());
-            if (await response.status === 201) {
-                setSubmitted(true);
+        try {
+            const response = await fetch(
+                `${process.env.EXPO_PUBLIC_USER_API}/commonUsers`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                },
+            )
+
+            if (response.ok) {
+                setSubmitted(true)
+                return
             }
-        })
+
+            const body = await response.json().catch(() => null)
+            const message = typeof body?.message === "string"
+                ? body.message
+                : null
+
+            setError(
+                message
+                    ?? "Não foi possível concluir o cadastro. Tente novamente.",
+            )
+        } catch (registrationError) {
+            console.error("Erro ao cadastrar paciente:", registrationError)
+            setError("Não foi possível conectar. Verifique sua internet e tente novamente.")
+        }
+
+        setSubmitting(false)
     }
 
     if (submitted) {
@@ -297,7 +323,12 @@ export default function patientRegister() {
                             ></AppInput>
                         </View>
                     </FormProvider>
-                    <AppButton text="Salvar e Continuar" onPress={form.handleSubmit(onSubmit)}></AppButton>
+                    <FormError message={error} />
+                    <AppButton
+                        text="Salvar e Continuar"
+                        onPress={form.handleSubmit(onSubmit)}
+                        loading={submitting}
+                    ></AppButton>
                 </ScrollView>
             </KeyboardAvoidingView>
         </View>
