@@ -124,7 +124,7 @@ export async function getSpecialistAvailability(
         try {
             const response = await withTimeout(
                 fetch(
-                    `${api}/specialistAvailability/${encodeURIComponent(specialistId)}`,
+                    `${api}/appointments/specialistAvailability/${encodeURIComponent(specialistId)}`,
                     {
                         method: "GET",
                         headers: {
@@ -174,7 +174,7 @@ export async function saveSpecialistAvailability(
 
     const response = await withTimeout(
         fetch(
-            `${api}/specialistAvailability/${encodeURIComponent(availability.specialistId)}`,
+            `${api}/appointments/specialistAvailability/${encodeURIComponent(availability.specialistId)}`,
             {
                 method: "PUT",
                 headers: {
